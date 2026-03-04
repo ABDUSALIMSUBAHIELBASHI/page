@@ -1,0 +1,922 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ProLand | full auth + backend (MongoDB ready)</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        /* ===== Base & variables ===== */
+        :root {
+            --primary-blue: #3498db;
+            --dark-blue: #2c3e50;
+            --accent-red: #e74c3c;
+            --light-gray: #ecf0f1;
+            --medium-gray: #bdc3c7;
+            --dark-gray: #7f8c8d;
+            --gradient-bg: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            --shadow-light: 0 5px 15px rgba(0, 0, 0, 0.1);
+            --shadow-medium: 0 10px 30px rgba(0, 0, 0, 0.15);
+            --shadow-heavy: 0 20px 40px rgba(0, 0, 0, 0.2);
+            --success-green: #2ecc71;
+            --weak-red: #e74c3c;
+            --medium-orange: #f39c12;
+            --strong-green: #27ae60;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        body {
+            line-height: 1.6;
+            color: #333;
+            background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
+            min-height: 100vh;
+        }
+
+        .container {
+            width: 90%;
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 0 20px;
+        }
+
+        /* backend status bar */
+        .backend-status {
+            background: #1e2b3a;
+            color: #a0c4e2;
+            padding: 8px 0;
+            font-size: 14px;
+            border-bottom: 2px solid var(--primary-blue);
+        }
+        .backend-status .container {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+        }
+        .backend-status .mongodb-badge {
+            background: #10aa50;
+            color: white;
+            padding: 4px 12px;
+            border-radius: 40px;
+            font-weight: 600;
+            font-size: 13px;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .backend-status .mongodb-badge i {
+            font-size: 16px;
+        }
+        .backend-status .connection-string {
+            background: #2a3b4e;
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-family: monospace;
+            color: #ffd966;
+        }
+
+        /* header / nav */
+        header {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            position: fixed;
+            width: 100%;
+            z-index: 1000;
+            box-shadow: var(--shadow-light);
+            border-bottom: 3px solid var(--primary-blue);
+            top: 40px; /* because of backend bar */
+        }
+
+        nav {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 10px 0;
+            flex-wrap: wrap;
+        }
+
+        .logo-container {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            text-decoration: none;
+        }
+
+        .logo-img {
+            width: 45px;
+            height: 45px;
+            object-fit: contain;
+            transition: all 0.3s ease;
+            border-radius: 12px;
+            padding: 5px;
+            background: white;
+            box-shadow: var(--shadow-light);
+            border: 2px solid var(--primary-blue);
+        }
+
+        .logo-text {
+            font-size: 24px;
+            font-weight: 800;
+            background: linear-gradient(135deg, var(--dark-blue), var(--primary-blue));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .nav-right {
+            display: flex;
+            align-items: center;
+            gap: 20px;
+        }
+
+        /* language switcher */
+        .lang-switch {
+            display: flex;
+            gap: 8px;
+            background: rgba(255,255,255,0.6);
+            padding: 4px 8px;
+            border-radius: 40px;
+            backdrop-filter: blur(4px);
+            border: 1px solid rgba(52,152,219,0.2);
+        }
+        .lang-btn {
+            background: transparent;
+            border: none;
+            font-weight: 600;
+            font-size: 15px;
+            padding: 5px 10px;
+            border-radius: 30px;
+            cursor: pointer;
+            color: var(--dark-blue);
+            transition: 0.2s;
+        }
+        .lang-btn.active {
+            background: var(--primary-blue);
+            color: white;
+        }
+        .lang-btn:hover {
+            background: rgba(52,152,219,0.2);
+        }
+
+        /* auth buttons (logged out state) */
+        .auth-buttons {
+            display: flex;
+            gap: 12px;
+        }
+        .auth-btn {
+            padding: 8px 18px;
+            border-radius: 40px;
+            font-weight: 600;
+            text-decoration: none;
+            transition: all 0.2s;
+            font-size: 14px;
+            border: 2px solid transparent;
+            cursor: pointer;
+            background: none;
+        }
+        .login-btn {
+            background: transparent;
+            border: 2px solid var(--primary-blue);
+            color: var(--primary-blue);
+        }
+        .login-btn:hover {
+            background: var(--primary-blue);
+            color: white;
+        }
+        .signup-btn {
+            background: linear-gradient(135deg, var(--primary-blue), #2980b9);
+            color: white;
+            box-shadow: 0 4px 12px rgba(52,152,219,0.3);
+        }
+        .signup-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 20px rgba(52,152,219,0.4);
+        }
+        /* logged in state (avatar) */
+        .user-avatar {
+            display: none;
+            align-items: center;
+            gap: 10px;
+            background: white;
+            padding: 5px 15px 5px 5px;
+            border-radius: 40px;
+            box-shadow: var(--shadow-light);
+            border: 1px solid var(--primary-blue);
+        }
+        .user-avatar img {
+            width: 36px;
+            height: 36px;
+            border-radius: 50%;
+            background: var(--primary-blue);
+            padding: 5px;
+        }
+        .user-avatar span {
+            font-weight: 600;
+            color: var(--dark-blue);
+            max-width: 120px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .user-avatar button {
+            background: none;
+            border: none;
+            color: var(--dark-gray);
+            margin-left: 5px;
+            cursor: pointer;
+            font-size: 16px;
+        }
+
+        /* mobile toggle */
+        .mobile-toggle {
+            display: none;
+            font-size: 24px;
+            background: none;
+            border: none;
+            color: var(--dark-blue);
+        }
+
+        .nav-links {
+            display: flex;
+            list-style: none;
+            gap: 30px;
+            align-items: center;
+        }
+        .nav-links a {
+            text-decoration: none;
+            color: var(--dark-blue);
+            font-weight: 600;
+            font-size: 16px;
+            padding: 8px 0;
+            position: relative;
+        }
+        .nav-links a::before {
+            content: '';
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            width: 0;
+            height: 3px;
+            background: linear-gradient(90deg, var(--primary-blue), var(--accent-red));
+            transition: width 0.3s ease;
+        }
+        .nav-links a:hover::before {
+            width: 100%;
+        }
+
+        /* modal (login / signup) */
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.5);
+            backdrop-filter: blur(5px);
+            z-index: 2000;
+            align-items: center;
+            justify-content: center;
+        }
+        .modal.active {
+            display: flex;
+        }
+        .modal-card {
+            background: white;
+            padding: 40px 30px;
+            border-radius: 30px;
+            width: 90%;
+            max-width: 440px;
+            box-shadow: var(--shadow-heavy);
+            position: relative;
+            animation: modalPop 0.3s;
+        }
+        @keyframes modalPop {
+            from { transform: scale(0.8); opacity: 0; }
+            to { transform: scale(1); opacity: 1; }
+        }
+        .modal-close {
+            position: absolute;
+            top: 20px; right: 20px;
+            font-size: 22px;
+            cursor: pointer;
+            color: var(--dark-gray);
+        }
+        .modal h2 {
+            margin-bottom: 25px;
+            color: var(--dark-blue);
+            text-align: center;
+        }
+        .input-group {
+            margin-bottom: 20px;
+            position: relative;
+        }
+        .input-group label {
+            display: block;
+            font-weight: 600;
+            margin-bottom: 8px;
+            color: var(--dark-blue);
+        }
+        .input-group input {
+            width: 100%;
+            padding: 14px 45px 14px 18px;
+            border: 2px solid var(--light-gray);
+            border-radius: 40px;
+            font-size: 16px;
+            transition: 0.2s;
+        }
+        .input-group input:focus {
+            border-color: var(--primary-blue);
+            outline: none;
+        }
+        .password-toggle {
+            position: absolute;
+            right: 15px;
+            top: 45px;
+            transform: translateY(-10%);
+            cursor: pointer;
+            color: var(--dark-gray);
+            font-size: 18px;
+        }
+        .error-message {
+            color: var(--accent-red);
+            font-size: 13px;
+            margin-top: 5px;
+            min-height: 20px;
+        }
+        /* password strength */
+        .strength-meter {
+            margin-top: 8px;
+            height: 6px;
+            background: #eee;
+            border-radius: 10px;
+            overflow: hidden;
+        }
+        .strength-bar {
+            height: 100%;
+            width: 0%;
+            transition: width 0.3s, background 0.3s;
+        }
+        .strength-text {
+            font-size: 12px;
+            margin-top: 4px;
+            text-align: right;
+        }
+        .weak { background: var(--weak-red); }
+        .medium { background: var(--medium-orange); }
+        .strong { background: var(--strong-green); }
+
+        .modal-btn {
+            width: 100%;
+            padding: 14px;
+            border: none;
+            border-radius: 40px;
+            background: linear-gradient(135deg, var(--primary-blue), #2980b9);
+            color: white;
+            font-weight: 700;
+            font-size: 16px;
+            cursor: pointer;
+            margin: 10px 0 15px;
+            transition: 0.2s;
+        }
+        .modal-btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+        .modal-footer {
+            text-align: center;
+            color: var(--dark-gray);
+            margin: 15px 0 10px;
+        }
+        .modal-footer span {
+            color: var(--primary-blue);
+            font-weight: 600;
+            cursor: pointer;
+        }
+        .google-btn {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid var(--light-gray);
+            border-radius: 40px;
+            background: white;
+            color: var(--dark-blue);
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            cursor: pointer;
+            transition: 0.2s;
+            margin-top: 5px;
+        }
+        .google-btn:hover {
+            background: #f1f1f1;
+            border-color: var(--primary-blue);
+        }
+        .google-btn i {
+            color: #DB4437;
+            font-size: 18px;
+        }
+        /* success notification */
+        .success-toast {
+            position: fixed;
+            bottom: 30px;
+            right: 30px;
+            background: var(--success-green);
+            color: white;
+            padding: 15px 25px;
+            border-radius: 50px;
+            box-shadow: var(--shadow-heavy);
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            z-index: 3000;
+            transform: translateX(400px);
+            transition: transform 0.3s ease;
+        }
+        .success-toast.show {
+            transform: translateX(0);
+        }
+        .success-toast i {
+            font-size: 24px;
+        }
+
+        /* rest of original style */
+        .hero { padding: 150px 0 100px; position: relative; overflow: hidden; }
+        .hero-bg { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: var(--gradient-bg); opacity: 0.95; z-index: -1; }
+        .hero-content { display: grid; grid-template-columns: 1fr 1fr; gap: 60px; align-items: center; }
+        .hero-text h1 { font-size: 48px; margin-bottom: 20px; color: white; line-height: 1.2; text-shadow: 2px 2px 4px rgba(0,0,0,0.2); background: linear-gradient(135deg, #fff, #e0e0e0); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+        .hero-text p { font-size: 18px; color: rgba(255,255,255,0.9); margin-bottom: 30px; }
+        .hero-stats { display: flex; gap: 40px; margin-top: 40px; }
+        .stat-item { text-align: center; }
+        .stat-number { font-size: 36px; font-weight: 800; color: white; }
+        .main-image { width: 380px; height: 380px; object-fit: contain; animation: float 6s infinite; filter: drop-shadow(0 20px 40px rgba(0,0,0,0.3)); border-radius: 20px; background: rgba(255,255,255,0.1); padding: 20px; backdrop-filter: blur(10px); border: 2px solid rgba(255,255,255,0.2); }
+        @keyframes float { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-15px)} }
+
+        .features { padding: 80px 0; background: white; }
+        .section-title { text-align: center; margin-bottom: 60px; }
+        .section-title h2 { font-size: 42px; color: var(--dark-blue); }
+        .features-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px,1fr)); gap: 30px; }
+        .feature-card { background: white; padding: 40px 30px; border-radius: 20px; text-align: center; box-shadow: var(--shadow-light); transition: 0.3s; border:2px solid transparent; }
+        .feature-card:hover { transform: translateY(-10px); border-color: var(--primary-blue); }
+        .feature-icon img { width: 60px; height: 60px; object-fit: contain; margin-bottom: 20px; }
+        .testimonials { padding: 80px 0; background: #f8f9fa; }
+        .pricing { padding: 80px 0; background: white; }
+        .cta-section { padding: 80px 0; background: var(--gradient-bg); text-align: center; }
+        footer { background: var(--dark-blue); color: white; padding: 60px 0 30px; }
+
+        @media (max-width: 992px) {
+            .hero-content { grid-template-columns: 1fr; text-align: center; }
+            .hero-stats { justify-content: center; }
+            header { top: 70px; }
+        }
+        @media (max-width: 768px) {
+            .mobile-toggle { display: block; }
+            .nav-links { position: fixed; top: 70px; left: 0; width: 100%; background: white; flex-direction: column; padding: 30px; transform: translateY(-100%); opacity: 0; transition: 0.3s; box-shadow: var(--shadow-medium); }
+            .nav-links.active { transform: translateY(0); opacity: 1; }
+            .nav-right { gap: 10px; }
+            .auth-buttons .auth-btn { padding: 6px 12px; font-size: 13px; }
+            .backend-status .connection-string { display: none; }
+            header { top: 60px; }
+        }
+    </style>
+</head>
+<body>
+    <!-- BACKEND STATUS BAR (MongoDB) -->
+    <div class="backend-status">
+        <div class="container">
+            <div class="mongodb-badge">
+                <i class="fas fa-database"></i> MongoDB • connected (mock)
+            </div>
+            <div class="connection-string">
+                <i class="fas fa-link"></i> mongodb://localhost:27017/good-messages1imag
+            </div>
+            <div style="color:#b8d0e0;">
+                <i class="fas fa-server"></i> backend: localStorage simulation (ready for real DB)
+            </div>
+        </div>
+    </div>
+
+    <!-- Success Toast Notification -->
+    <div class="success-toast" id="successToast">
+        <i class="fas fa-check-circle"></i>
+        <span id="toastMessage">Account created successfully!</span>
+    </div>
+
+    <header>
+        <div class="container">
+            <nav>
+                <a href="#" class="logo-container">
+                    <img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='128' height='128' viewBox='0 0 128 128'%3E%3Crect width='128' height='128' fill='%233498db' rx='20'/%3E%3Ctext x='50%25' y='50%25' font-family='Arial' font-size='70' fill='white' text-anchor='middle' dy='.3em' font-weight='bold'%3EPL%3C/text%3E%3C/svg%3E" alt="ProLand Logo" class="logo-img">
+                    <span class="logo-text" id="logo-brand">PROLAND</span>
+                </a>
+
+                <div class="nav-right">
+                    <!-- language switcher -->
+                    <div class="lang-switch">
+                        <button class="lang-btn active" data-lang="en">EN</button>
+                        <button class="lang-btn" data-lang="ar">العربية</button>
+                        <button class="lang-btn" data-lang="fr">FR</button>
+                    </div>
+
+                    <!-- login / signup buttons (visible when logged out) -->
+                    <div class="auth-buttons" id="authButtons">
+                        <a href="#" class="auth-btn login-btn" id="loginBtn"><i class="fas fa-sign-in-alt"></i> <span data-i18n="login">Log in</span></a>
+                        <a href="#" class="auth-btn signup-btn" id="signupBtn"><i class="fas fa-user-plus"></i> <span data-i18n="signup">Sign up</span></a>
+                    </div>
+
+                    <!-- user avatar (visible when logged in) -->
+                    <div class="user-avatar" id="userAvatar">
+                        <img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='40' viewBox='0 0 40 40'%3E%3Ccircle cx='20' cy='15' r='8' fill='%23ecf0f1'/%3E%3Ccircle cx='20' cy='20' r='18' fill='none' stroke='%233498db' stroke-width='2'/%3E%3Cpath d='M7 32 Q20 40, 33 32' stroke='%233498db' fill='none' stroke-width='2'/%3E%3C/svg%3E" alt="avatar">
+                        <span id="userNameDisplay"></span>
+                        <button id="logoutBtn"><i class="fas fa-sign-out-alt"></i></button>
+                    </div>
+
+                    <button class="mobile-toggle">
+                        <i class="fas fa-bars"></i>
+                    </button>
+                </div>
+
+                <ul class="nav-links">
+                    <li><a href="#home" data-i18n="home">Home</a></li>
+                    <li><a href="#features" data-i18n="features">Features</a></li>
+                    <li><a href="#testimonials" data-i18n="testimonials">Testimonials</a></li>
+                    <li><a href="#pricing" data-i18n="pricing">Pricing</a></li>
+                    <li><a href="#contact" data-i18n="contact">Contact</a></li>
+                </ul>
+            </nav>
+        </div>
+    </header>
+
+    <!-- LOGIN MODAL -->
+    <div class="modal" id="loginModal">
+        <div class="modal-card">
+            <i class="fas fa-times modal-close" id="closeLoginModal"></i>
+            <h2 data-i18n="login_title">Log in to ProLand</h2>
+            <div class="input-group">
+                <label data-i18n="email">Email</label>
+                <input type="email" placeholder="hello@proland.com" id="loginEmail">
+                <div class="error-message" id="loginEmailError"></div>
+            </div>
+            <div class="input-group">
+                <label data-i18n="password">Password</label>
+                <input type="password" placeholder="••••••••" id="loginPassword">
+                <i class="fas fa-eye password-toggle" id="toggleLoginPassword"></i>
+                <div class="error-message" id="loginPasswordError"></div>
+            </div>
+            <button class="modal-btn" id="doLogin"><span data-i18n="login">Log in</span> <i class="fas fa-arrow-right"></i></button>
+            
+            <!-- Google login with full success flow -->
+            <div class="google-btn" id="googleLoginBtn">
+                <i class="fab fa-google"></i> <span data-i18n="google_login">Continue with Google</span>
+            </div>
+            
+            <div class="modal-footer">
+                <span data-i18n="no_account">Don't have an account?</span> <span id="switchToSignup" style="font-weight:700;">Sign up</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- SIGNUP MODAL -->
+    <div class="modal" id="signupModal">
+        <div class="modal-card">
+            <i class="fas fa-times modal-close" id="closeSignupModal"></i>
+            <h2 data-i18n="signup_title">Create account</h2>
+            <div class="input-group">
+                <label data-i18n="fullname">Full name</label>
+                <input type="text" id="signupName" placeholder="John Doe">
+                <div class="error-message" id="signupNameError"></div>
+            </div>
+            <div class="input-group">
+                <label data-i18n="email">Email</label>
+                <input type="email" id="signupEmail" placeholder="hello@proland.com">
+                <div class="error-message" id="signupEmailError"></div>
+            </div>
+            <div class="input-group">
+                <label data-i18n="password">Password</label>
+                <input type="password" id="signupPassword" placeholder="••••••••">
+                <i class="fas fa-eye password-toggle" id="toggleSignupPassword"></i>
+                <div class="strength-meter">
+                    <div class="strength-bar" id="passwordStrengthBar"></div>
+                </div>
+                <div class="strength-text" id="passwordStrengthText"></div>
+                <div class="error-message" id="signupPasswordError"></div>
+            </div>
+            <button class="modal-btn" id="doSignup" disabled><span data-i18n="signup">Sign up</span> <i class="fas fa-user-check"></i></button>
+            
+            <!-- Google signup with full success flow -->
+            <div class="google-btn" id="googleSignupBtn">
+                <i class="fab fa-google"></i> <span data-i18n="google_signup">Sign up with Google</span>
+            </div>
+            
+            <div class="modal-footer">
+                <span data-i18n="have_account">Already have an account?</span> <span id="switchToLogin" style="font-weight:700;">Log in</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- HERO (rest of sections) -->
+    <section class="hero" id="home">
+        <div class="hero-bg"></div>
+        <div class="container">
+            <div class="hero-content">
+                <div class="hero-text">
+                    <h1 data-i18n="hero_title">Transform Your Digital Presence With ProLand</h1>
+                    <p data-i18n="hero_sub">The ultimate platform for creating stunning, high-converting landing pages. Powered by AI and designed for results.</p>
+                    <div class="button-group">
+                        <a href="#" class="cta-button" style="background: linear-gradient(135deg,var(--primary-blue),#2980b9);color:white;padding:12px 28px;border-radius:50px;text-decoration:none;display:inline-flex;gap:10px;margin-right:15px;"><i class="fas fa-play-circle"></i> <span data-i18n="free_trial">Start Free Trial</span></a>
+                        <a href="#" class="cta-button" style="background:transparent;border:2px solid white;color:white;padding:12px 28px;border-radius:50px;text-decoration:none;display:inline-flex;gap:10px;"><i class="fas fa-chart-line"></i> <span data-i18n="view_features">View Features</span></a>
+                    </div>
+                    <div class="hero-stats">
+                        <div class="stat-item"><span class="stat-number">10K+</span> <span class="stat-label" data-i18n="happy_users">Happy Users</span></div>
+                        <div class="stat-item"><span class="stat-number">98%</span> <span class="stat-label" data-i18n="satisfaction">Satisfaction</span></div>
+                        <div class="stat-item"><span class="stat-number">24/7</span> <span class="stat-label" data-i18n="support">Support</span></div>
+                    </div>
+                </div>
+                <div class="hero-image">
+                    <img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200' viewBox='0 0 128 128'%3E%3Crect width='128' height='128' fill='%233498db' rx='20'/%3E%3Ctext x='50%25' y='50%25' font-family='Arial' font-size='70' fill='white' text-anchor='middle' dy='.3em' font-weight='bold'%3EPL%3C/text%3E%3C/svg%3E" alt="ProLand Platform" class="main-image">
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Features, Testimonials, etc (shortened) -->
+    <section class="features" id="features">
+        <div class="container">
+            <div class="section-title"><h2 data-i18n="features_title">Powerful Features</h2><p data-i18n="features_sub">Everything you need to create, optimize, and scale</p></div>
+            <div class="features-grid">
+                <div class="feature-card"><div class="feature-icon"><img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='60' height='60' viewBox='0 0 60 60'%3E%3Ccircle cx='30' cy='30' r='25' fill='%233498db'/%3E%3Ctext x='30' y='38' font-size='28' fill='white' text-anchor='middle' font-weight='bold'%3EA%3C/text%3E%3C/svg%3E"></div><h3 data-i18n="ai_design">AI-Powered Design</h3><p data-i18n="ai_design_text">Generate beautiful designs in seconds.</p></div>
+                <div class="feature-card"><div class="feature-icon"><img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='60' height='60' viewBox='0 0 60 60'%3E%3Ccircle cx='30' cy='30' r='25' fill='%23e74c3c'/%3E%3Ctext x='30' y='38' font-size='28' fill='white' text-anchor='middle'%3E📊%3C/text%3E%3C/svg%3E"></div><h3 data-i18n="analytics">Advanced Analytics</h3><p data-i18n="analytics_text">Track performance in real time.</p></div>
+                <div class="feature-card"><div class="feature-icon"><img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='60' height='60' viewBox='0 0 60 60'%3E%3Ccircle cx='30' cy='30' r='25' fill='%232ecc71'/%3E%3Ctext x='30' y='38' font-size='28' fill='white' text-anchor='middle'%3E⚡%3C/text%3E%3C/svg%3E"></div><h3 data-i18n="fast">Lightning Fast</h3><p data-i18n="fast_text">Optimized for speed & uptime.</p></div>
+            </div>
+        </div>
+    </section>
+
+    <section class="testimonials" id="testimonials">
+        <div class="container">
+            <div class="section-title"><h2 data-i18n="testimonials_title">What Our Clients Say</h2></div>
+        </div>
+    </section>
+
+    <footer id="contact"><div class="container"><p>&copy; 2025 ProLand. <span data-i18n="rights">All rights reserved.</span></p></div></footer>
+
+    <script>
+        (function() {
+            // ---------- i18n translations (compact) ----------
+            const translations = {
+                en: { login:"Log in", signup:"Sign up", home:"Home", features:"Features", testimonials:"Testimonials", pricing:"Pricing", contact:"Contact", hero_title:"Transform Your Digital Presence With ProLand", hero_sub:"The ultimate platform for creating stunning, high-converting landing pages. Powered by AI and designed for results.", free_trial:"Start Free Trial", view_features:"View Features", happy_users:"Happy Users", satisfaction:"Satisfaction", support:"Support", features_title:"Powerful Features", features_sub:"Everything you need.", ai_design:"AI-Powered Design", analytics:"Advanced Analytics", fast:"Lightning Fast", testimonials_title:"What Our Clients Say", login_title:"Log in to ProLand", signup_title:"Create account", email:"Email", password:"Password", fullname:"Full name", no_account:"Don't have an account?", have_account:"Already have an account?", cta_title:"Ready to Transform Your Business?", rights:"All rights reserved.", ai_design_text:"Generate beautiful designs in seconds.", analytics_text:"Track performance in real time.", fast_text:"Optimized for speed.", google_login:"Continue with Google", google_signup:"Sign up with Google" },
+                ar: { login:"تسجيل الدخول", signup:"اشتراك", home:"الرئيسية", features:"المميزات", testimonials:"الشهادات", pricing:"الأسعار", contact:"اتصل بنا", hero_title:"حوّل حضورك الرقمي مع برولاند", hero_sub:"منصة متكاملة لإنشاء صفحات هبوط احترافية بتقنية الذكاء الاصطناعي.", free_trial:"ابدأ تجربة مجانية", view_features:"عرض المميزات", happy_users:"مستخدم سعيد", satisfaction:"رضا", support:"دعم", features_title:"مميزات قوية", features_sub:"كل ما تحتاجه.", ai_design:"تصميم بالذكاء الاصطناعي", analytics:"تحليلات متقدمة", fast:"سرعة فائقة", testimonials_title:"ماذا يقول عملاؤنا", login_title:"تسجيل الدخول إلى برولاند", signup_title:"إنشاء حساب", email:"البريد الإلكتروني", password:"كلمة المرور", fullname:"الاسم الكامل", no_account:"ليس لديك حساب؟", have_account:"لديك حساب بالفعل؟", cta_title:"مستعد لتطوير أعمالك؟", rights:"جميع الحقوق محفوظة.", ai_design_text:"إنشاء تصاميم رائعة في ثوانٍ.", analytics_text:"تتبع الأداء في الوقت الفعلي.", fast_text:"محسّن للسرعة.", google_login:"المتابعة مع جوجل", google_signup:"الاشتراك مع جوجل" },
+                fr: { login:"Connexion", signup:"S'inscrire", home:"Accueil", features:"Fonctionnalités", testimonials:"Témoignages", pricing:"Tarifs", contact:"Contact", hero_title:"Transformez votre présence numérique avec ProLand", hero_sub:"La plateforme ultime pour des pages d'atterrissage à fort taux de conversion.", free_trial:"Essai gratuit", view_features:"Voir les fonctionnalités", happy_users:"Utilisateurs", satisfaction:"Satisfaction", support:"Support", features_title:"Fonctionnalités puissantes", features_sub:"Tout ce dont vous avez besoin.", ai_design:"Design par IA", analytics:"Analytiques avancées", fast:"Rapide", testimonials_title:"Ce que nos clients disent", login_title:"Connectez-vous à ProLand", signup_title:"Créer un compte", email:"E-mail", password:"Mot de passe", fullname:"Nom complet", no_account:"Pas de compte ?", have_account:"Déjà un compte ?", cta_title:"Prêt à transformer votre entreprise ?", rights:"Tous droits réservés.", ai_design_text:"Générez de beaux designs en quelques secondes.", analytics_text:"Suivez les performances en temps réel.", fast_text:"Optimisé pour la vitesse.", google_login:"Continuer avec Google", google_signup:"S'inscrire avec Google" }
+            };
+            let currentLang = 'en';
+            function updateLanguage(lang) {
+                currentLang = lang;
+                document.querySelectorAll('[data-i18n]').forEach(el => {
+                    const key = el.getAttribute('data-i18n');
+                    if (translations[lang] && translations[lang][key]) {
+                        if (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA') el.placeholder = translations[lang][key];
+                        else el.innerText = translations[lang][key];
+                    }
+                });
+                document.querySelectorAll('.lang-btn').forEach(btn => btn.classList.toggle('active', btn.dataset.lang === lang));
+                document.body.setAttribute('dir', lang === 'ar' ? 'rtl' : 'ltr');
+            }
+            document.querySelectorAll('.lang-btn').forEach(btn => btn.addEventListener('click', (e) => { e.preventDefault(); updateLanguage(btn.dataset.lang); }));
+
+            // ---------- BACKEND SIMULATION (MongoDB ready) ----------
+            // In a real implementation, these functions would make API calls to your Node.js/Express server
+            // which would then connect to MongoDB using the connection string below.
+            const MONGODB_URI = 'mongodb://localhost:27017/good-messages1imag';
+            console.log('Backend configured with:', MONGODB_URI);
+            
+            // For demo, we use localStorage as a mock database
+            const STORAGE_USERS = 'proland_users';
+            const STORAGE_SESSION = 'proland_session';
+            if (!localStorage.getItem(STORAGE_USERS)) localStorage.setItem(STORAGE_USERS, JSON.stringify([]));
+
+            // Toast
+            const toast = document.getElementById('successToast');
+            const toastMsg = document.getElementById('toastMessage');
+            function showToast(message) {
+                toastMsg.innerText = message;
+                toast.classList.add('show');
+                setTimeout(() => toast.classList.remove('show'), 4000);
+            }
+
+            // DOM elements
+            const authButtons = document.getElementById('authButtons');
+            const userAvatarDiv = document.getElementById('userAvatar');
+            const userNameSpan = document.getElementById('userNameDisplay');
+            const loginModal = document.getElementById('loginModal');
+            const signupModal = document.getElementById('signupModal');
+            const loginBtn = document.getElementById('loginBtn');
+            const signupBtn = document.getElementById('signupBtn');
+            const closeLogin = document.getElementById('closeLoginModal');
+            const closeSignup = document.getElementById('closeSignupModal');
+            const switchToSignup = document.getElementById('switchToSignup');
+            const switchToLogin = document.getElementById('switchToLogin');
+            const logoutBtn = document.getElementById('logoutBtn');
+            const loginEmail = document.getElementById('loginEmail');
+            const loginPass = document.getElementById('loginPassword');
+            const signupName = document.getElementById('signupName');
+            const signupEmail = document.getElementById('signupEmail');
+            const signupPass = document.getElementById('signupPassword');
+            const loginEmailErr = document.getElementById('loginEmailError');
+            const loginPassErr = document.getElementById('loginPasswordError');
+            const signupNameErr = document.getElementById('signupNameError');
+            const signupEmailErr = document.getElementById('signupEmailError');
+            const signupPassErr = document.getElementById('signupPasswordError');
+            const toggleLogin = document.getElementById('toggleLoginPassword');
+            const toggleSignup = document.getElementById('toggleSignupPassword');
+            const strengthBar = document.getElementById('passwordStrengthBar');
+            const strengthText = document.getElementById('passwordStrengthText');
+            const doSignupBtn = document.getElementById('doSignup');
+
+            // Password strength check
+            function checkPasswordStrength(pass) {
+                if (pass.length === 0) return { score: 0, label: '', class: '' };
+                let score = 0;
+                if (pass.length >= 8) score++;
+                if (pass.length >= 12) score++;
+                if (/[a-z]/.test(pass)) score++;
+                if (/[A-Z]/.test(pass)) score++;
+                if (/[0-9]/.test(pass)) score++;
+                if (/[^a-zA-Z0-9]/.test(pass)) score++;
+                if (score < 3) return { score: 20, label: 'Weak', class: 'weak' };
+                if (score < 5) return { score: 60, label: 'Medium', class: 'medium' };
+                return { score: 100, label: 'Strong', class: 'strong' };
+            }
+
+            signupPass.addEventListener('input', () => {
+                const pass = signupPass.value;
+                const strength = checkPasswordStrength(pass);
+                strengthBar.style.width = strength.score + '%';
+                strengthBar.className = 'strength-bar ' + strength.class;
+                strengthText.innerText = strength.label;
+                if (strength.score >= 60 && signupName.value.trim() && signupEmail.value.includes('@')) {
+                    doSignupBtn.disabled = false;
+                } else {
+                    doSignupBtn.disabled = true;
+                }
+                if (pass.length > 0 && strength.score < 60) {
+                    signupPassErr.innerText = 'Use a stronger password (mix letters, numbers, symbols)';
+                } else {
+                    signupPassErr.innerText = '';
+                }
+            });
+
+            // Toggle password visibility
+            toggleLogin.addEventListener('click', () => {
+                const type = loginPass.type === 'password' ? 'text' : 'password';
+                loginPass.type = type;
+                toggleLogin.classList.toggle('fa-eye-slash');
+            });
+            toggleSignup.addEventListener('click', () => {
+                const type = signupPass.type === 'password' ? 'text' : 'password';
+                signupPass.type = type;
+                toggleSignup.classList.toggle('fa-eye-slash');
+            });
+
+            function clearModals() { 
+                loginEmailErr.innerText = ''; loginPassErr.innerText = '';
+                signupNameErr.innerText = ''; signupEmailErr.innerText = ''; signupPassErr.innerText = '';
+            }
+            function openModal(modal) { modal.classList.add('active'); clearModals(); }
+            function closeModal(modal) { modal.classList.remove('active'); }
+
+            loginBtn.addEventListener('click', (e) => { e.preventDefault(); openModal(loginModal); });
+            signupBtn.addEventListener('click', (e) => { e.preventDefault(); openModal(signupModal); });
+            closeLogin.addEventListener('click', () => closeModal(loginModal));
+            closeSignup.addEventListener('click', () => closeModal(signupModal));
+            switchToSignup.addEventListener('click', () => { closeModal(loginModal); openModal(signupModal); });
+            switchToLogin.addEventListener('click', () => { closeModal(signupModal); openModal(loginModal); });
+            window.addEventListener('click', (e) => { if (e.target === loginModal) closeModal(loginModal); if (e.target === signupModal) closeModal(signupModal); });
+
+            // Google login (full success flow)
+            document.getElementById('googleLoginBtn').addEventListener('click', () => {
+                // Simulate redirect to Google OAuth
+                showToast('Redirecting to Google... (mock)');
+                setTimeout(() => {
+                    // Mock successful Google login - in real app, this would create/verify user in MongoDB
+                    const googleEmail = 'user_' + Math.floor(Math.random()*1000) + '@gmail.com';
+                    const googleName = 'Google User ' + Math.floor(Math.random()*100);
+                    const users = JSON.parse(localStorage.getItem(STORAGE_USERS));
+                    let existing = users.find(u => u.email === googleEmail);
+                    if (!existing) {
+                        users.push({ name: googleName, email: googleEmail, password: 'google_oauth_demo' });
+                        localStorage.setItem(STORAGE_USERS, JSON.stringify(users));
+                    }
+                    localStorage.setItem(STORAGE_SESSION, googleEmail);
+                    updateUIBasedOnSession();
+                    closeModal(loginModal);
+                    showToast('Google login successful! Welcome back.');
+                }, 1500);
+            });
+
+            // Google signup (full success flow)
+            document.getElementById('googleSignupBtn').addEventListener('click', () => {
+                showToast('Redirecting to Google... (mock)');
+                setTimeout(() => {
+                    const googleEmail = 'new_user_' + Math.floor(Math.random()*1000) + '@gmail.com';
+                    const googleName = 'New Google User';
+                    const users = JSON.parse(localStorage.getItem(STORAGE_USERS));
+                    users.push({ name: googleName, email: googleEmail, password: 'google_oauth_demo' });
+                    localStorage.setItem(STORAGE_USERS, JSON.stringify(users));
+                    localStorage.setItem(STORAGE_SESSION, googleEmail);
+                    updateUIBasedOnSession();
+                    closeModal(signupModal);
+                    showToast('Google account created! You are now logged in.');
+                }, 1500);
+            });
+
+            // Regular signup (this would POST to your backend API)
+            document.getElementById('doSignup').addEventListener('click', () => {
+                const name = signupName.value.trim();
+                const email = signupEmail.value.trim();
+                const pass = signupPass.value.trim();
+                let hasError = false;
+                if (!name) { signupNameErr.innerText = 'Name required'; hasError = true; }
+                if (!email.includes('@') || !email.includes('.')) { signupEmailErr.innerText = 'Valid email required'; hasError = true; }
+                const strength = checkPasswordStrength(pass);
+                if (strength.score < 60) { signupPassErr.innerText = 'Password too weak'; hasError = true; }
+                if (hasError) return;
+                
+                // In production: fetch('/api/signup', { method: 'POST', body: JSON.stringify({name, email, pass}) })
+                const users = JSON.parse(localStorage.getItem(STORAGE_USERS));
+                if (users.find(u => u.email === email)) { signupEmailErr.innerText = 'Email exists'; return; }
+                users.push({ name, email, password: pass });
+                localStorage.setItem(STORAGE_USERS, JSON.stringify(users));
+                
+                closeModal(signupModal);
+                showToast('Account created! Please log in. (Stored in localStorage, ready for MongoDB)');
+                signupName.value = signupEmail.value = signupPass.value = '';
+            });
+
+            // Login (this would POST to your backend API)
+            document.getElementById('doLogin').addEventListener('click', () => {
+                const email = loginEmail.value.trim();
+                const pass = loginPass.value.trim();
+                if (!email) { loginEmailErr.innerText = 'Email required'; return; }
+                if (!pass) { loginPassErr.innerText = 'Password required'; return; }
+                
+                // In production: fetch('/api/login', { method: 'POST', body: JSON.stringify({email, pass}) })
+                const users = JSON.parse(localStorage.getItem(STORAGE_USERS));
+                const user = users.find(u => u.email === email && u.password === pass);
+                if (!user) { loginPassErr.innerText = 'Invalid credentials'; return; }
+                
+                localStorage.setItem(STORAGE_SESSION, email);
+                updateUIBasedOnSession();
+                closeModal(loginModal);
+                loginEmail.value = loginPass.value = '';
+                showToast(`Welcome back, ${user.name}! (Session stored locally)`);
+            });
+
+            // Logout
+            logoutBtn.addEventListener('click', () => {
+                localStorage.removeItem(STORAGE_SESSION);
+                updateUIBasedOnSession();
+                showToast('You have been logged out.');
+            });
+
+            function updateUIBasedOnSession() {
+                const sessionEmail = localStorage.getItem(STORAGE_SESSION);
+                const users = JSON.parse(localStorage.getItem(STORAGE_USERS)) || [];
+                const user = users.find(u => u.email === sessionEmail);
+                if (user) {
+                    authButtons.style.display = 'none';
+                    userAvatarDiv.style.display = 'flex';
+                    userNameSpan.innerText = user.name.split(' ')[0];
+                } else {
+                    authButtons.style.display = 'flex';
+                    userAvatarDiv.style.display = 'none';
+                    localStorage.removeItem(STORAGE_SESSION);
+                }
+            }
+
+            // mobile toggle, smooth scroll
+            const mobileToggle = document.querySelector('.mobile-toggle');
+            const navLinks = document.querySelector('.nav-links');
+            mobileToggle.addEventListener('click', () => {
+                navLinks.classList.toggle('active');
+                const icon = mobileToggle.querySelector('i');
+                icon.classList.toggle('fa-bars');
+                icon.classList.toggle('fa-times');
+            });
+            document.querySelectorAll('a[href^="#"]').forEach(anchor => {
+                anchor.addEventListener('click', function(e) {
+                    e.preventDefault();
+                    const id = this.getAttribute('href');
+                    if(id === '#') return;
+                    const target = document.querySelector(id);
+                    if(target) window.scrollTo({ top: target.offsetTop - 70, behavior: 'smooth' });
+                });
+            });
+
+            updateUIBasedOnSession();
+            updateLanguage('en');
+        })();
+    </script>
+</body>
+</html>
